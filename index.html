@@ -25,23 +25,23 @@ svg{width:100%;height:auto;margin:8px 0}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;background:none;border:0;padding:16px 0;color:var(--mu)}nav button.on{color:var(--ac);font-weight:600}
 #rest{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;background:var(--ac);color:#0e0f12;padding:10px 16px;font-weight:600}
-#rest span{flex:1}#rest button{background:#0e0f1222;border:0;border-radius:8px;padding:6px 10px;color:#0e0f12}
+#rest[hidden]{display:none}#rest span{flex:1}#rest button{background:#0e0f1222;border:0;border-radius:8px;padding:6px 10px;color:#0e0f12}
 #rest.done{background:var(--card);color:var(--ac)}#rest.done button{color:var(--ac)}
 </style></head><body>
 <div id=rest hidden><span></span><button onclick="restEnd+=15000">+15s</button><button onclick="restEnd=0;tick()">✕</button></div>
 <header><b>Cargas</b><span id=st></span></header><main id=app></main>
 <nav><button data-t=treino>Treino</button><button data-t=prog>Evolução</button><button data-t=cfg>Ajustes</button></nav>
 <script>
-const $=s=>document.querySelector(s),W=['Push A','Pull A','Legs','Push B','Pull B'];
+const $=s=>document.querySelector(s);
 let db=null;try{db=JSON.parse(localStorage.getItem('cargas'))}catch(e){}
-db=db||{ex:{},sets:[],url:'',rest:90,pending:[]};W.forEach(w=>db.ex[w]=db.ex[w]||[]);
+db=db||{ex:{},sets:[],url:'',rest:90,pending:[]};db.days=db.days||['Push A','Pull A','Legs','Push B','Pull B'];db.days.forEach(w=>db.ex[w]=db.ex[w]||[]);
 const save=()=>{try{localStorage.setItem('cargas',JSON.stringify(db))}catch(e){}};
-let tab='treino',cur=W[0],sel='',restEnd=0;
+let tab='treino',cur=db.days[0],sel='',restEnd=0;
 const today=()=>new Date().toLocaleDateString('sv-SE'),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),setStatus=t=>$('#st').textContent=t;
 const mine=(n,d)=>db.sets.filter(s=>s.exercicio===n&&s.data===d);
 const last=n=>{const d=[...new Set(db.sets.filter(s=>s.exercicio===n&&s.data<today()).map(s=>s.data))].sort().pop();return d?mine(n,d):[]};
 const pr=n=>Math.max(0,...db.sets.filter(s=>s.exercicio===n&&s.data<today()).map(s=>s.carga));
-function treino(){return `<div class=chips>${W.map(w=>`<button class="chip ${w===cur?'on':''}" onclick="cur='${w}';draw()">${w}</button>`).join('')}</div>`+
+function treino(){return `<div class=chips>${db.days.map((w,i)=>`<button class="chip ${w===cur?'on':''}" onclick="cur=db.days[${i}];draw()">${esc(w)}</button>`).join('')}</div>`+
 db.ex[cur].map((n,i)=>{const l=last(n),t=mine(n,today()).filter(s=>s.treino===cur),p=pr(n),ref=t.length?t[t.length-1]:(l[0]||{carga:'',reps:''});
 return `<div class=card><div class=row><b>${esc(n)}</b><button class=ghost onclick="rm(${i})">⋯</button></div>
 <div class=mu>${l.length?'Última: '+l.map(s=>s.carga+'×'+s.reps).join(' · '):'Sem histórico'}</div>
@@ -61,7 +61,9 @@ x=i=>d.length<2?w/2:p+i*(w-2*p)/(d.length-1),y=a=>mx===mn?h/2:h-p-(a-mn)*(h-2*p)
 return `<select onchange="sel=this.value;draw()">${names.map(n=>`<option ${n===sel?'selected':''}>${esc(n)}</option>`).join('')}</select>
 <div class=card style="margin-top:10px"><div class=mu>Maior carga por dia · recorde ${mx} kg</div><svg viewBox="0 0 ${w} ${h}"><polyline fill=none stroke="var(--ac)" stroke-width=2 points="${v.map((a,i)=>x(i)+','+y(a)).join(' ')}"/>${v.map((a,i)=>`<circle cx=${x(i)} cy=${y(a)} r=3.5 fill="var(--ac)"/>`).join('')}</svg><div class="row mu"><span>${d[0]}</span><span>${d[d.length-1]}</span></div></div>`+
 d.slice(-8).reverse().map(k=>`<div class=card><b>${k}</b><div class=mu>${mine(sel,k).map(s=>s.carga+'×'+s.reps).join(' · ')}</div></div>`).join('')}
-function cfg(){return `<div class=card><label>Link do Apps Script (planilha)</label><input value="${esc(db.url)}" placeholder="https://script.google.com/macros/s/.../exec" onchange="db.url=this.value.trim();save()"><label>Descanso entre séries (segundos)</label><input type=number value=${db.rest} onchange="db.rest=+this.value||90;save()"><div class=add><button class=pri style="padding:12px" onclick="push()">Enviar pendentes (${db.pending.length})</button><button class=pri style="padding:12px" onclick="pull()">Baixar da planilha</button></div></div>`}
+function cfg(){return `<div class=card><label style="margin-top:0">Dias do treino (nome e ordem)</label>${db.days.map((d,i)=>`<div class=add style="margin:0 0 6px"><input value="${esc(d)}" onchange="ren(${i},this.value)"><button class=pri style="padding:0 14px" onclick="mv(${i})">↑</button></div>`).join('')}</div><div class=card><label style="margin-top:0">Link do Apps Script (planilha)</label><input value="${esc(db.url)}" placeholder="https://script.google.com/macros/s/.../exec" onchange="db.url=this.value.trim();save()"><label>Descanso entre séries (segundos)</label><input type=number value=${db.rest} onchange="db.rest=+this.value||90;save()"><div class=add><button class=pri style="padding:12px" onclick="push()">Enviar pendentes (${db.pending.length})</button><button class=pri style="padding:12px" onclick="pull()">Baixar da planilha</button></div></div>`}
+function mv(i){if(i<1)return;[db.days[i-1],db.days[i]]=[db.days[i],db.days[i-1]];save();draw()}
+function ren(i,v){v=v.trim();const o=db.days[i];if(!v||db.days.includes(v))return draw();db.ex[v]=db.ex[o]||[];delete db.ex[o];db.days[i]=v;if(cur===o)cur=v;save();draw()}
 async function push(){if(!db.url||!db.pending.length)return;const rows=db.sets.filter(s=>db.pending.includes(s.id));
 try{await fetch(db.url,{method:'POST',body:JSON.stringify({rows}),headers:{'Content-Type':'text/plain'}});db.pending=db.pending.filter(id=>!rows.some(r=>r.id===id));save();setStatus('Sincronizado')}catch(e){setStatus('Offline: envio pendente')}}
 async function pull(){if(!db.url)return setStatus('Falta o link');try{const r=await(await fetch(db.url)).json(),ids=new Set(db.sets.map(s=>s.id));
