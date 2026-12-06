@@ -6,7 +6,7 @@ body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,sans-
 header{display:grid;grid-template-columns:72px 1fr 72px;align-items:center;padding:12px 12px 0}header b{font-size:22px;letter-spacing:-.3px;text-align:center}
 #st,.mu{color:var(--mu);font-size:13px}
 main{padding:10px 12px 0}
-.chips{display:flex;gap:6px;overflow-x:auto;padding:6px 0 10px}
+.chips{scrollbar-width:none;display:flex;gap:6px;overflow-x:auto;padding:6px 0 10px}
 .chip{flex:none;background:none;border:1px solid var(--line);color:var(--mu);padding:8px 14px;border-radius:20px;font:inherit}
 .chip.on{background:var(--ac);color:#0e0f12;border-color:var(--ac);font-weight:600}
 .card{background:var(--card);border-radius:12px;padding:12px;margin-bottom:10px}
@@ -38,7 +38,7 @@ nav button{flex:1;background:none;border:0;padding:16px 0;color:var(--mu)}nav bu
 details{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}summary{color:var(--mu);font-size:14px;padding:4px 0}
 .hl{display:flex;gap:12px;font-size:14px;padding:3px 0}.hl span:first-child{color:var(--mu);width:42px;flex:none}
 </style></head><body>
-<header><button id=clk class=ic onclick="pn()" aria-label="Tempo de descanso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></button><b>Cargas <small class=mu>v5</small></b><button id=play class=ic onclick="tgo()" aria-label="Iniciar descanso"></button></header><div id=pnl hidden><button onclick="adj(-15)">−15</button><span class=t></span><button onclick="adj(15)">+15</button></div><div id=st class=mu></div><main id=app></main><div id=fin>Descanso acabou</div>
+<header><button id=clk class=ic onclick="pn()" aria-label="Tempo de descanso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></button><b>Cargas <small class=mu>v6</small></b><button id=play class=ic onclick="tgo()" aria-label="Iniciar descanso"></button></header><div id=pnl hidden><button onclick="adj(-15)">−15</button><span class=t></span><button onclick="adj(15)">+15</button></div><div id=st class=mu></div><main id=app></main><div id=fin>Descanso acabou</div>
 <nav><button data-t=treino>Treino</button><button data-t=prog>Evolução</button><button data-t=cfg>Ajustes</button></nav>
 <script>
 const $=s=>document.querySelector(s);
@@ -55,9 +55,8 @@ function hist(n){const g={};db.sets.filter(s=>s.exercicio===n&&s.data<today()).f
 function treino(){const di=db.days.indexOf(cur);return `<div class=chips>${db.days.map((w,i)=>`<button class="chip ${w===cur?'on':''}" onclick="cur=db.days[${i}];draw()">${esc(w)}</button>`).join('')}</div>`+
 db.ex[cur].map((n,i)=>{const k=di+'|'+i,l=last(n),t=mine(n,today()).filter(s=>s.treino===cur),p=pr(n),ref=t.length?t[t.length-1]:(l[0]||{carga:'',reps:''}),h=hist(n);
 return `<div class=card><div class=row><b>${esc(n)}</b><span><button class=plus onclick="addKey='${k}';draw()" aria-label="Nova série">+</button><button class=ghost onclick="rm(${i})">⋯</button></span></div>
-${t.map(s=>`<div class=set><span>${s.serie}ª</span><span>${s.carga} kg × ${s.reps}</span>${db.pending.includes(s.id)?`<i class=w data-id="${s.id}">⏳</i>`:''}${p>0&&s.carga>p?'<i class=pr>PR</i>':''}<button class=ghost onclick="del('${s.id}')">✕</button></div>`).join('')}
 ${addKey===k?`<div class=add><input id=c${i} type=number inputmode=decimal step=any placeholder="kg" value="${ref.carga}"><input id=r${i} type=number inputmode=numeric placeholder="reps" value="${ref.reps}"><button class=pri onclick="add(${i})">Salvar</button><button class=ghost onclick="addKey='';draw()">✕</button></div>`:''}
-${h.length?`<details ${hopen[k]?'open':''} ontoggle="hopen['${k}']=this.open"><summary>Histórico</summary>${h.map(([d,a])=>`<div class=hl><span>${dm(d)}</span><span>${a.map(x=>x.carga+'×'+x.reps).join(' · ')}</span></div>`).join('')}</details>`:''}</div>`}).join('')+
+${t.length||h.length?`<details ${hopen[k]?'open':''} ontoggle="hopen['${k}']=this.open"><summary>Histórico${t.length?' · hoje '+t.length:''}</summary>${t.map(s=>`<div class=set><span>${s.serie}ª</span><span>${s.carga} kg × ${s.reps}</span>${db.pending.includes(s.id)?`<i class=w data-id="${s.id}">⏳</i>`:''}${p>0&&s.carga>p?'<i class=pr>PR</i>':''}<button class=ghost onclick="del('${s.id}')">✕</button></div>`).join('')}${h.map(([d,a])=>`<div class=hl><span>${dm(d)}</span><span>${a.map(x=>x.carga+'×'+x.reps).join(' · ')}</span></div>`).join('')}</details>`:''}</div>`}).join('')+
 `<button class=dash onclick="newEx()">+ Adicionar exercício</button>`}
 function newEx(){const n=(prompt('Nome do exercício')||'').trim();if(n&&!db.ex[cur].includes(n)){db.ex[cur].push(n);save();draw()}}
 function rm(i){if(confirm('Remover "'+db.ex[cur][i]+'" deste treino? O histórico é mantido.')){db.ex[cur].splice(i,1);save();draw()}}
@@ -86,7 +85,7 @@ catch(e){setStatus('Não salvou: '+(e.message||'sem conexão'))}busy=false}
 async function pull(q){if(!db.url)return setStatus('Falta o link');try{const r=await(await fetch(db.url)).json(),ids=new Set(db.sets.map(s=>s.id));
 r.forEach(x=>{if(!ids.has(x.id))db.sets.push({...x,carga:+x.carga,reps:+x.reps,serie:+x.serie});if(db.ex[x.treino]&&!db.ex[x.treino].includes(x.exercicio))db.ex[x.treino].push(x.exercicio)});save();draw();if(!q)setStatus('Baixado')}catch(e){setStatus('Falha ao baixar')}}
 let AC=null;const fmt=l=>Math.floor(l/60)+':'+String(l%60).padStart(2,'0'),PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>';
-function tick(){const b=$('#play');let l=tm.run?Math.ceil((tm.end-Date.now())/1000):0;if(tm.run&&l<=0){tm.run=false;tm.fin=true;l=0;if(Date.now()-tm.end<4000)alarm()}
+function tick(){const b=$('#play');if(tm.fin&&Date.now()-tm.end>4000)tm.fin=false;let l=tm.run?Math.ceil((tm.end-Date.now())/1000):0;if(tm.run&&l<=0){tm.run=false;tm.fin=true;l=0;if(Date.now()-tm.end<4000)alarm()}
 b.className='ic'+(tm.run?' run':tm.fin?' done':'');const t=tm.run||tm.fin?fmt(l):'';if(b.dataset.v!==t){b.dataset.v=t;b.innerHTML=t||PLAY}$('#pnl .t').textContent=fmt(db.rest)}
 function sched(){clearTimeout(tm.to);tm.to=setTimeout(tick,Math.max(0,tm.end-Date.now())+80)}
 function tgo(){if(tm.run||tm.fin){tm.run=false;tm.fin=false;clearTimeout(tm.to)}else{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}
