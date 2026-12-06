@@ -3,7 +3,7 @@
 :root{--bg:#0e0f12;--card:#16181d;--line:#262932;--tx:#e9eaee;--mu:#8a8f9c;--ac:#9cc9ff;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,sans-serif;padding:env(safe-area-inset-top) 0 90px}
-header{display:flex;justify-content:space-between;align-items:baseline;padding:14px 16px 6px}header b{font-size:22px;letter-spacing:-.3px}
+header{display:grid;grid-template-columns:72px 1fr 72px;align-items:center;padding:12px 12px 0}header b{font-size:22px;letter-spacing:-.3px;text-align:center}
 #st,.mu{color:var(--mu);font-size:13px}
 main{padding:10px 12px 0}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:6px 0 10px}
@@ -24,21 +24,23 @@ button{font:inherit;color:var(--tx);cursor:pointer}
 svg{width:100%;height:auto;margin:8px 0}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;background:none;border:0;padding:16px 0;color:var(--mu)}nav button.on{color:var(--ac);font-weight:600}
-#tm{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:8px 12px;display:flex;align-items:center;gap:6px}
-#tm .t{flex:1;font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;text-align:center}
-#tm.run .t{color:var(--ac)}#tm.done{background:var(--ac)}#tm.done .t{color:#0e0f12}
-#tm button{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-#tm .go{background:var(--ac);color:#0e0f12;border:0;font-weight:600;min-width:88px}
+#clk{width:48px}#play{width:72px;justify-self:end}
+.ic{height:42px;border-radius:12px;background:var(--card);border:1px solid var(--line);font:inherit;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center}
+.ic svg{width:20px;height:20px;margin:0}
+.ic.run{background:var(--ac);color:#0e0f12;border-color:var(--ac);font-weight:600}.ic.done{background:var(--tx);color:#0e0f12;font-weight:600}
+#pnl{display:flex;align-items:center;gap:8px;justify-content:center;margin:8px 12px 0;padding:8px;background:var(--card);border-radius:12px}#pnl[hidden]{display:none}
+#pnl .t{font-size:22px;font-weight:600;min-width:70px;text-align:center}#pnl button{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 16px}
+#st{text-align:center;min-height:18px;padding-top:4px}
 .set i.w{font-style:normal;font-size:12px}
 </style></head><body>
-<header><b>Cargas <small class=mu>v3</small></b><span id=st></span></header><div id=tm><button onclick="adj(-15)">−15</button><span class=t></span><button onclick="adj(15)">+15</button><button class=go onclick="tgo()"></button><button onclick="treset()">↺</button></div><main id=app></main>
+<header><button id=clk class=ic onclick="pn()" aria-label="Tempo de descanso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></button><b>Cargas <small class=mu>v4</small></b><button id=play class=ic onclick="tgo()" aria-label="Iniciar descanso"></button></header><div id=pnl hidden><button onclick="adj(-15)">−15</button><span class=t></span><button onclick="adj(15)">+15</button></div><div id=st class=mu></div><main id=app></main>
 <nav><button data-t=treino>Treino</button><button data-t=prog>Evolução</button><button data-t=cfg>Ajustes</button></nav>
 <script>
 const $=s=>document.querySelector(s);
 let db=null;try{db=JSON.parse(localStorage.getItem('cargas'))}catch(e){}
 db=db||{ex:{},sets:[],url:'',rest:90,pending:[],del:[]};db.del=db.del||[];db.days=db.days||['Push A','Pull A','Legs','Push B','Pull B'];db.days.forEach(w=>db.ex[w]=db.ex[w]||[]);
 const save=()=>{try{localStorage.setItem('cargas',JSON.stringify(db))}catch(e){}};
-let tab='treino',cur=db.days[0],sel='',tm={run:false,end:0,left:db.rest};
+let tab='treino',cur=db.days[0],sel='',tm={run:false,fin:false,end:0};
 const today=()=>new Date().toLocaleDateString('sv-SE'),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),setStatus=t=>$('#st').textContent=t;
 const mine=(n,d)=>db.sets.filter(s=>s.exercicio===n&&s.data===d);
 const last=n=>{const d=[...new Set(db.sets.filter(s=>s.exercicio===n&&s.data<today()).map(s=>s.data))].sort().pop();return d?mine(n,d):[]};
@@ -63,7 +65,7 @@ x=i=>d.length<2?w/2:p+i*(w-2*p)/(d.length-1),y=a=>mx===mn?h/2:h-p-(a-mn)*(h-2*p)
 return `<select onchange="sel=this.value;draw()">${names.map(n=>`<option ${n===sel?'selected':''}>${esc(n)}</option>`).join('')}</select>
 <div class=card style="margin-top:10px"><div class=mu>Maior carga por dia · recorde ${mx} kg</div><svg viewBox="0 0 ${w} ${h}"><polyline fill=none stroke="var(--ac)" stroke-width=2 points="${v.map((a,i)=>x(i)+','+y(a)).join(' ')}"/>${v.map((a,i)=>`<circle cx=${x(i)} cy=${y(a)} r=3.5 fill="var(--ac)"/>`).join('')}</svg><div class="row mu"><span>${d[0]}</span><span>${d[d.length-1]}</span></div></div>`+
 d.slice(-8).reverse().map(k=>`<div class=card><b>${k}</b><div class=mu>${mine(sel,k).map(s=>s.carga+'×'+s.reps).join(' · ')}</div></div>`).join('')}
-function cfg(){return `<div class=card><label style="margin-top:0">Dias do treino (nome e ordem)</label>${db.days.map((d,i)=>`<div class=add style="margin:0 0 6px"><input value="${esc(d)}" onchange="ren(${i},this.value)"><button class=pri style="padding:0 14px" onclick="mv(${i})">↑</button></div>`).join('')}</div><div class=card><label style="margin-top:0">Link do Apps Script (planilha)</label><input value="${esc(db.url)}" placeholder="https://script.google.com/macros/s/.../exec" onchange="db.url=this.value.trim();save()"><label>Descanso entre séries (segundos)</label><input type=number value=${db.rest} onchange="db.rest=+this.value||90;save();if(!tm.run)treset()"><div class=add><button class=pri style="padding:12px" onclick="push()">Enviar pendentes (${db.pending.length})</button><button class=pri style="padding:12px" onclick="pull()">Baixar da planilha</button></div></div>`}
+function cfg(){return `<div class=card><label style="margin-top:0">Dias do treino (nome e ordem)</label>${db.days.map((d,i)=>`<div class=add style="margin:0 0 6px"><input value="${esc(d)}" onchange="ren(${i},this.value)"><button class=pri style="padding:0 14px" onclick="mv(${i})">↑</button></div>`).join('')}</div><div class=card><label style="margin-top:0">Link do Apps Script (planilha)</label><input value="${esc(db.url)}" placeholder="https://script.google.com/macros/s/.../exec" onchange="db.url=this.value.trim();save()"><label>Descanso entre séries (segundos)</label><input type=number value=${db.rest} onchange="db.rest=+this.value||90;save();tick()"><div class=add><button class=pri style="padding:12px" onclick="push()">Enviar pendentes (${db.pending.length})</button><button class=pri style="padding:12px" onclick="pull()">Baixar da planilha</button></div></div>`}
 function mv(i){if(i<1)return;[db.days[i-1],db.days[i]]=[db.days[i],db.days[i-1]];save();draw()}
 function ren(i,v){v=v.trim();const o=db.days[i];if(!v||db.days.includes(v))return draw();db.ex[v]=db.ex[o]||[];delete db.ex[o];db.days[i]=v;if(cur===o)cur=v;save();draw()}
 let busy=false;
@@ -76,11 +78,12 @@ document.querySelectorAll('i.w').forEach(e=>{if(rows.some(r=>r.id===e.dataset.id
 catch(e){setStatus('Não salvou: '+(e.message||'sem conexão'))}busy=false}
 async function pull(q){if(!db.url)return setStatus('Falta o link');try{const r=await(await fetch(db.url)).json(),ids=new Set(db.sets.map(s=>s.id));
 r.forEach(x=>{if(!ids.has(x.id))db.sets.push({...x,carga:+x.carga,reps:+x.reps,serie:+x.serie});if(db.ex[x.treino]&&!db.ex[x.treino].includes(x.exercicio))db.ex[x.treino].push(x.exercicio)});save();draw();if(!q)setStatus('Baixado')}catch(e){setStatus('Falha ao baixar')}}
-function tick(){const el=$('#tm');let l=tm.run?Math.ceil((tm.end-Date.now())/1000):tm.left;if(tm.run&&l<=0){tm.run=false;tm.fin=true;tm.left=0;l=0}
-el.className=tm.run?'run':tm.fin?'done':'';$('#tm .t').textContent=Math.floor(l/60)+':'+String(l%60).padStart(2,'0');$('#tm .go').textContent=tm.run?'Pausar':tm.fin?'Reiniciar':'Iniciar'}
-function tgo(){if(tm.run){tm.left=Math.max(0,Math.ceil((tm.end-Date.now())/1000));tm.run=false}else{if(tm.fin||tm.left<=0)tm.left=db.rest;tm.fin=false;tm.end=Date.now()+tm.left*1000;tm.run=true}tick()}
-function treset(){tm.run=false;tm.fin=false;tm.left=db.rest;tick()}
-function adj(n){if(tm.run)tm.end+=n*1000;else{if(tm.fin){tm.fin=false;tm.left=db.rest}tm.left=Math.max(5,tm.left+n);db.rest=tm.left;save()}tick()}
+const fmt=l=>Math.floor(l/60)+':'+String(l%60).padStart(2,'0'),PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>';
+function tick(){const b=$('#play');let l=tm.run?Math.ceil((tm.end-Date.now())/1000):0;if(tm.run&&l<=0){tm.run=false;tm.fin=true;l=0}
+b.className='ic'+(tm.run?' run':tm.fin?' done':'');const t=tm.run||tm.fin?fmt(l):'';if(b.dataset.v!==t){b.dataset.v=t;b.innerHTML=t||PLAY}$('#pnl .t').textContent=fmt(db.rest)}
+function tgo(){if(tm.run||tm.fin){tm.run=false;tm.fin=false}else{tm.end=Date.now()+db.rest*1000;tm.run=true}tick()}
+function adj(n){db.rest=Math.max(5,db.rest+n);save();if(tm.run)tm.end+=n*1000;tick()}
+function pn(){const p=$('#pnl');p.hidden=!p.hidden}
 function draw(){$('#app').innerHTML={treino,prog,cfg}[tab]();document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.t===tab?'on':'')}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;draw()});
 setInterval(tick,500);setInterval(push,20000);addEventListener('online',push);draw();tick();push().then(()=>db.url&&pull(true));if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
